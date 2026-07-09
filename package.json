@@ -1,0 +1,30 @@
+{
+    "name": "poi-plugin-sortie-lock",
+    "version": "1.0.0",
+    "main": "index.es",
+    "description": "Block the in-game advance button when the fleet has heavily damaged ships, and the sortie button when Akashi / Nozaki leads the fleet",
+    "author": {
+        "name": "HKGY"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/HKGY/poi-plugin-sortie-lock.git"
+    },
+    "keywords": [
+        "poi",
+        "poi-plugin",
+        "kancolle",
+        "taiha",
+        "sortie"
+    ],
+    "license": "MIT",
+    "poiPlugin": {
+        "title": "出击锁",
+        "description": "大破时拦截「進撃」按钮；旗舰为明石（改）或旗舰/二号舰为野崎（改）时拦截「出撃開始!!」按钮，可分别开关并支持无视风险继续",
+        "icon": "fa/ban",
+        "apiVer": {}
+    },
+    "files": [
+        "index.es"
+    ]
+}

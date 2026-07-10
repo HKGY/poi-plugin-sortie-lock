@@ -186,6 +186,8 @@ const hasDamecon = (ship) => {
     })
 }
 
+const isTaiha = ship => ship && ship.api_nowhp > 0 && ship.api_nowhp * 4 <= ship.api_maxhp
+
 // 出击中各舰队的大破舰名单（跳过已退避舰，可选跳过带损管舰）
 const getTaihaShips = () => {
     const fleets = getStore('info.fleets') || []
@@ -205,14 +207,39 @@ const getTaihaShips = () => {
         fleet.api_ship.forEach((rosterId, pos) => {
             if (rosterId <= 0) return
             const ship = ships[rosterId]
-            if (!ship || ship.api_nowhp <= 0) return
-            if (ship.api_nowhp * 4 > ship.api_maxhp) return
+            if (!isTaiha(ship)) return
             if (escaped.has(combined ? order * 6 + pos : pos)) return
             if (skipDamecon && hasDamecon(ship)) return
             result.push(shipName(ship))
         })
     })
     return result
+}
+
+// 母港中各舰队的大破舰（跳过入渠中舰，可选跳过带损管舰）
+// 出击界面上无法得知玩家将选哪支舰队，故检查全部舰队并按舰队标注
+const getTaihaFleetReasons = () => {
+    const fleets = getStore('info.fleets') || []
+    const ships = getStore('info.ships') || {}
+    const repairing = new Set((getStore('info.repairs') || [])
+        .map(dock => dock.api_ship_id).filter(id => id > 0))
+    const skipDamecon = getConfig('skipDamecon', false)
+
+    const reasons = []
+    fleets.forEach((fleet, i) => {
+        if (!fleet || !fleet.api_ship) return
+        const names = []
+        fleet.api_ship.forEach((rosterId) => {
+            if (rosterId <= 0) return
+            const ship = ships[rosterId]
+            if (!isTaiha(ship)) return
+            if (repairing.has(rosterId)) return
+            if (skipDamecon && hasDamecon(ship)) return
+            names.push(shipName(ship))
+        })
+        if (names.length) reasons.push(`第${i + 1}舰队大破 ${names.join('、')}`)
+    })
+    return reasons
 }
 
 // 触犯出击拦截规则的舰队及原因
@@ -297,11 +324,13 @@ class SortieLock {
     }
 
     evalSortie() {
-        if (!this.atSortieScreen || this.sortieIgnored || !getConfig('blockSortie', true)) {
+        if (!this.atSortieScreen || this.sortieIgnored) {
             this.sortieBlocker.hide()
             return
         }
-        const reasons = getRiskyFleets()
+        const reasons = []
+        if (getConfig('blockSortie', true)) reasons.push(...getRiskyFleets())
+        if (getConfig('blockSortieTaiha', true)) reasons.push(...getTaihaFleetReasons())
         if (!reasons.length) {
             this.sortieBlocker.hide()
             return
@@ -390,6 +419,7 @@ export const settingsClass = class SortieLockSettings extends Component {
     state = {
         blockAdvance: getConfig('blockAdvance', true),
         blockSortie: getConfig('blockSortie', true),
+        blockSortieTaiha: getConfig('blockSortieTaiha', true),
         skipDamecon: getConfig('skipDamecon', false),
     }
 
@@ -405,7 +435,7 @@ export const settingsClass = class SortieLockSettings extends Component {
     }
 
     render() {
-        const { blockAdvance, blockSortie, skipDamecon } = this.state
+        const { blockAdvance, blockSortie, blockSortieTaiha, skipDamecon } = this.state
         return (
             <div style={{ padding: '4px 0' }}>
                 <Switch
@@ -414,9 +444,14 @@ export const settingsClass = class SortieLockSettings extends Component {
                     label="大破进击拦截：舰队有大破舰时挡住「進撃」按钮"
                 />
                 <Switch
+                    checked={blockSortieTaiha}
+                    onChange={this.toggle('blockSortieTaiha')}
+                    label="大破出击拦截：任一舰队有大破舰（入渠中除外）时挡住「出撃開始!!」按钮"
+                />
+                <Switch
                     checked={skipDamecon}
                     onChange={this.toggle('skipDamecon')}
-                    disabled={!blockAdvance}
+                    disabled={!blockAdvance && !blockSortieTaiha}
                     style={{ marginLeft: 24 }}
                     label="装有应急修理要员/女神的大破舰不触发拦截"
                 />
